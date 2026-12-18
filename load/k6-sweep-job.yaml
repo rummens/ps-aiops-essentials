@@ -1,0 +1,47 @@
+# One capacity-sweep step. scripts/capacity_sweep.sh fills in RATE and DURATION.
+# Runs in the management cluster: kubectl --context kind-capi-mgmt apply -f load/k6-sweep-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-sweep
+  namespace: default
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: k6
+        k6-run: k6-sweep
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsUser: 0          # writes into the hostPath runs/ folder
+        sysctls:              # one connection per request (see the .js options): room for the TIME_WAIT sockets
+          - {name: net.ipv4.ip_local_port_range, value: "1024 65535"}
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args: ["run", "/scripts/constant.js"]
+          env:
+            - name: TARGET_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: k6-target
+                  key: TARGET_URL
+            - name: RATE
+              value: "__RATE__"
+            - name: DURATION
+              value: "__DURATION__"
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+            - name: runs
+              mountPath: /runs
+      volumes:
+        - name: scripts
+          configMap:
+            name: k6-scripts
+        - name: runs
+          hostPath:
+            path: /runs
+            type: DirectoryOrCreate

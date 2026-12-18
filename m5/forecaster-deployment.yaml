@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forecaster
+  namespace: monitoring
+  labels:
+    app: forecaster
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: forecaster
+  template:
+    metadata:
+      labels:
+        app: forecaster
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: forecaster
+          image: localhost:5001/forecaster:0.1
+          imagePullPolicy: Always   # retraining rebuilds the same tag
+          env:
+            - name: PROM_URL
+              value: http://prometheus-operated.monitoring:9090
+          ports:
+            - name: metrics
+              containerPort: 8000
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: config
+          configMap:
+            name: forecaster-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forecaster
+  namespace: monitoring
+  labels:
+    app: forecaster
+spec:
+  selector:
+    app: forecaster
+  ports:
+    - name: metrics
+      port: 8000
+      targetPort: metrics

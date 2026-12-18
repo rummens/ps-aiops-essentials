@@ -1,0 +1,47 @@
+# A 3-minute burst of +150 rps on top of the background traffic.
+# Runs in the management cluster: kubectl --context kind-capi-mgmt apply -f load/k6-short-burst-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-short-burst
+  namespace: default
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: k6
+        k6-run: k6-short-burst
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsUser: 0          # writes into the hostPath runs/ folder
+        sysctls:              # one connection per request (see the .js options): room for the TIME_WAIT sockets
+          - {name: net.ipv4.ip_local_port_range, value: "1024 65535"}
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args: ["run", "/scripts/constant.js"]
+          env:
+            - name: TARGET_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: k6-target
+                  key: TARGET_URL
+            - name: RATE
+              value: "150"
+            - name: DURATION
+              value: "3m"
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+            - name: runs
+              mountPath: /runs
+      volumes:
+        - name: scripts
+          configMap:
+            name: k6-scripts
+        - name: runs
+          hostPath:
+            path: /runs
+            type: DirectoryOrCreate

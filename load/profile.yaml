@@ -1,0 +1,43 @@
+# The daily traffic shape for checkout-api, in requests per second.
+# Single source of truth: the live background load (day.js), the morning ramp
+# (ramp.js), and the generated 4-week history (scripts/reset-history.sh) all read
+# this file, so live traffic and history always match.
+#
+# All clock times are UTC.
+
+# Quiet base curve, one value per hour (00:00 ... 23:00).
+base:
+  weekday: [30, 25, 25, 25, 30, 35, 45, 60, 70, 75, 75, 75, 80, 75, 75, 70, 70, 65, 60, 55, 50, 45, 40, 35]
+  weekend: [30, 25, 25, 25, 25, 25, 30, 35, 40, 45, 50, 50, 50, 50, 50, 45, 45, 45, 45, 40, 40, 35, 35, 30]
+
+# Weekday morning ramp, added on top of the base curve.
+# scripts/reset-history.sh --ramp-at HH:MM moves it, so a live run can happen at
+# a known clock time.
+ramp:
+  at: "09:00"
+  rise_minutes: 10       # base -> peak
+  hold_minutes: 15
+  fall_minutes: 15       # peak -> base
+  peak_rps: 600          # total traffic at the top of the ramp
+
+# How the generated history varies, so it looks like real traffic and not like
+# a copy of the same week 4 times:
+noise: 0.03            # minute-to-minute jitter
+wander: 0.08           # slow drift that lasts tens of minutes (autocorrelated)
+day_to_day: 0.08       # some days are simply busier than others
+growth_per_week: 0.02  # the service grows a little every week
+
+# Spikes, used only by the generated history for the backtests.
+spikes:
+  spike_a:               # repeating: a weekly batch campaign, every Monday, same time
+    weekday: monday
+    at: "14:00"
+    minutes: 45
+    rise_minutes: 5
+    peak_rps: 420
+  spike_b:               # unprecedented: once, in the final (test) week
+    days_before_end: 2   # a weekday afternoon 2 days before "now"
+    at: "15:30"
+    minutes: 30
+    rise_minutes: 2
+    peak_rps: 480

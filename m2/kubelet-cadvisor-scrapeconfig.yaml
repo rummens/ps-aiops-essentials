@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: kubelet-cadvisor
+  namespace: monitoring
+  labels:
+    prometheus: scaling
+spec:
+  kubernetesSDConfigs:
+    - role: Node
+  scheme: HTTPS
+  metricsPath: /metrics/cadvisor
+  scrapeInterval: 15s
+  tlsConfig:
+    insecureSkipVerify: true   # lab only
+  authorization:
+    type: Bearer
+    credentials:
+      name: kubelet-scrape-token
+      key: token

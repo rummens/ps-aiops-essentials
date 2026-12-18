@@ -1,0 +1,11 @@
+# Python 3.12+. Install into a virtualenv:
+#   python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+requests==2.34.2
+pandas==3.0.5
+numpy==2.5.5
+pyarrow==26.0.1
+scikit-learn==1.9.1
+joblib==1.6.0
+matplotlib==3.11.2
+pyyaml==6.0.3
+tabulate==0.10.0

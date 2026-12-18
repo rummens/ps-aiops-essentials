@@ -1,0 +1,50 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: scaling-signals
+  namespace: monitoring
+  labels:
+    prometheus: scaling
+spec:
+  groups:
+    - name: scaling-signals
+      interval: 15s
+      rules:
+        - record: node:nodepool:info
+          expr: |
+            max by (node, nodepool) (
+              label_replace(kube_node_labels, "nodepool", "$1",
+                "label_node_cluster_x_k8s_io_pool", "(.+)")
+            )
+        - record: nodepool:node_cpu_seconds:rate1m
+          expr: |
+            sum by (nodepool) (
+              rate(node_cpu_seconds_total{mode!~"idle|iowait"}[1m])
+            )
+        - record: nodepool:kube_node_status_allocatable:sum
+          expr: |
+            sum by (nodepool, resource) (
+              kube_node_status_allocatable{resource=~"cpu|memory"}
+              * on (node) group_left (nodepool) node:nodepool:info
+            )
+        - record: nodepool:kube_pod_container_resource_requests:sum
+          expr: |
+            sum by (nodepool, resource) (
+              kube_pod_container_resource_requests{resource=~"cpu|memory"}
+              * on (node) group_left (nodepool) node:nodepool:info
+            )
+        - record: nodepool:node_cpu_utilisation:ratio
+          expr: |
+            nodepool:node_cpu_seconds:rate1m
+            / ignoring (resource)
+            nodepool:kube_node_status_allocatable:sum{resource="cpu"}
+        - record: namespace:http_requests:rate1m
+          expr: |
+            sum by (namespace) (
+              rate(http_requests_total{namespace="checkout"}[1m])
+            )
+        - record: namespace_container:container_cpu_usage_seconds:rate1m
+          expr: |
+            sum by (namespace, container) (
+              rate(container_cpu_usage_seconds_total{namespace="checkout", container="checkout-api"}[1m])
+            )

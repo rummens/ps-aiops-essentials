@@ -1,0 +1,78 @@
+# Cluster Autoscaler v1.37.0 with the clusterapi provider, running in the
+# management cluster (capi-mgmt). It watches pods in the workload cluster
+# through the kubeconfig Secret, and scales the MachineDeployment here.
+#
+# No --expander flag: the upstream default is least-waste.
+# setup/03-reactive-scaling.sh creates the Secret capi-checkout-workload-kubeconfig.
+# scripts/ca-profile.sh switches the scale-down timing for re-takes and comparison runs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cluster-autoscaler
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-autoscaler-management
+rules:
+  - apiGroups: ["cluster.x-k8s.io"]
+    resources: ["machinedeployments", "machinedeployments/scale", "machines", "machinesets", "machinepools", "machinepools/scale"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: ["infrastructure.cluster.x-k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-autoscaler-management
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-autoscaler-management
+subjects:
+  - kind: ServiceAccount
+    name: cluster-autoscaler
+    namespace: kube-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cluster-autoscaler
+  namespace: kube-system
+  labels:
+    app: cluster-autoscaler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cluster-autoscaler
+  template:
+    metadata:
+      labels:
+        app: cluster-autoscaler
+    spec:
+      serviceAccountName: cluster-autoscaler
+      containers:
+        - name: cluster-autoscaler
+          image: registry.k8s.io/autoscaling/cluster-autoscaler:v1.37.0
+          command: ["/cluster-autoscaler"]
+          args:
+            - --cloud-provider=clusterapi
+            - --kubeconfig=/etc/kubernetes/workload/value
+            - --clusterapi-cloud-config-authoritative
+            - --node-group-auto-discovery=clusterapi:clusterName=capi-checkout
+            - --v=2
+          volumeMounts:
+            - name: workload-kubeconfig
+              mountPath: /etc/kubernetes/workload
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 300Mi
+      volumes:
+        - name: workload-kubeconfig
+          secret:
+            secretName: capi-checkout-workload-kubeconfig

@@ -1,0 +1,54 @@
+# Alertmanager "scaling" - operator-managed, picks up AlertmanagerConfigs labeled
+# alertmanagerConfig: scaling. Prometheus "scaling" sends its alerts here.
+apiVersion: monitoring.coreos.com/v1
+kind: Alertmanager
+metadata:
+  name: scaling
+  namespace: monitoring
+spec:
+  version: v0.32.0
+  image: quay.io/prometheus/alertmanager:v0.32.0
+  replicas: 1
+  alertmanagerConfigSelector:
+    matchLabels:
+      alertmanagerConfig: scaling
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 2000
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+---
+# The receiver may change the floor of the checkout-api HPA - nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: scaler
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: scaler-hpa
+  namespace: checkout
+rules:
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    resourceNames: ["checkout-api"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: scaler-hpa
+  namespace: checkout
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: scaler-hpa
+subjects:
+  - kind: ServiceAccount
+    name: scaler
+    namespace: monitoring

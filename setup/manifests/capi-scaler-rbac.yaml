@@ -1,0 +1,41 @@
+# Management cluster: an identity for the webhook receiver that may read and
+# scale exactly one MachineDeployment.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: capi-scaler
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: capi-scaler
+  namespace: default
+rules:
+  - apiGroups: ["cluster.x-k8s.io"]
+    resources: ["machinedeployments", "machinedeployments/scale"]
+    resourceNames: ["capi-checkout-md-0"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: capi-scaler
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: capi-scaler
+subjects:
+  - kind: ServiceAccount
+    name: capi-scaler
+    namespace: default
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: capi-scaler-token
+  namespace: default
+  annotations:
+    kubernetes.io/service-account.name: capi-scaler
+type: kubernetes.io/service-account-token

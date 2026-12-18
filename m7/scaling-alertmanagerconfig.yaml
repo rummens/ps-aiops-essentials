@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: scaling
+  namespace: monitoring
+  labels:
+    alertmanagerConfig: scaling
+spec:
+  route:
+    receiver: scaling-webhook
+    matchers:
+      - name: action
+        matchType: "=~"
+        value: "scale_up|raise_floor"
+    groupBy: [alertname, nodepool, target_name]
+    groupWait: 10s
+    groupInterval: 1m
+    repeatInterval: 5m
+  receivers:
+    - name: scaling-webhook
+      webhookConfigs:
+        - url: http://scaler.monitoring.svc:8080/alerts
+          sendResolved: true

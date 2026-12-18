@@ -1,0 +1,77 @@
+# The Prometheus every demo reads from. Operator-managed; a black box on camera.
+#  - selects ServiceMonitors, ScrapeConfigs and PrometheusRules labeled prometheus: scaling
+#  - EndpointSlice service discovery
+#  - 35 days retention on a persistent volume, so 4 weeks of history fit
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-scaling
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus-scaling
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus-scaling
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus-scaling
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-scaling
+    namespace: monitoring
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: scaling
+  namespace: monitoring
+spec:
+  version: v3.13.5
+  image: quay.io/prometheus/prometheus:v3.13.5
+  replicas: 1
+  serviceAccountName: prometheus-scaling
+  serviceDiscoveryRole: EndpointSlice
+  serviceMonitorSelector:
+    matchLabels:
+      prometheus: scaling
+  serviceMonitorNamespaceSelector: {}
+  scrapeConfigSelector:
+    matchLabels:
+      prometheus: scaling
+  scrapeConfigNamespaceSelector: {}
+  ruleSelector:
+    matchLabels:
+      prometheus: scaling
+  ruleNamespaceSelector: {}
+  retention: 35d
+  storage:
+    volumeClaimTemplate:
+      spec:
+        storageClassName: local-path
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 2000
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi

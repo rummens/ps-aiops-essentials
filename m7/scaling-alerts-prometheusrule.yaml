@@ -1,0 +1,28 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: scaling-alerts
+  namespace: monitoring
+  labels:
+    prometheus: scaling
+spec:
+  groups:
+    - name: scaling-alerts
+      interval: 15s
+      rules:
+        - alert: NodePoolForecastAboveCapacity
+          expr: |
+            max by (nodepool) (nodepool_nodes_required{horizon="30m", nodepool="workers"})
+            > on (nodepool) count by (nodepool) (node:nodepool:info{nodepool="workers"})
+          for: 2m
+          keep_firing_for: 10m
+          labels: {action: scale_up, target_kind: MachineDeployment, target_namespace: default,
+                   target_name: capi-checkout-md-0, namespace: monitoring}
+          annotations: {desired: "{{ $value }}"}
+        - alert: CheckoutForecastAboveReplicaFloor
+          expr: max(checkout_replicas_required{horizon="15m"}) > 2
+          for: 2m
+          keep_firing_for: 10m
+          labels: {action: raise_floor, target_kind: HorizontalPodAutoscaler, target_namespace: checkout,
+                   target_name: checkout-api, namespace: monitoring}
+          annotations: {desired: "{{ $value }}"}

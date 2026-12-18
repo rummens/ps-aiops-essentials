@@ -1,0 +1,28 @@
+# Same PrometheusRule name as the fixed rule file, but only the 2 alerts for people.
+# With KEDA owning pods, nothing custom scales anymore - the scaling alerts go.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: scaling-alerts
+  namespace: monitoring
+  labels:
+    prometheus: scaling
+spec:
+  groups:
+    - name: scaling-alerts
+      interval: 15s
+      rules:
+        - alert: ForecastStale
+          expr: |
+            (time() - max(forecast_last_success_timestamp_seconds) >= 300)
+            or absent(forecast_last_success_timestamp_seconds)
+          for: 1m
+          labels: {severity: warning}
+          annotations: {summary: "The forecaster hasn't produced a forecast for 5 minutes - scaling is reactive only."}
+        - alert: ForecastMissed
+          expr: |
+            sum(kube_pod_status_phase{namespace="checkout", phase="Pending"}) > 0
+            unless on () ALERTS{alertname="NodePoolForecastAboveCapacity", alertstate="firing"}
+          for: 2m
+          labels: {severity: warning}
+          annotations: {summary: "checkout-api pods are Pending while no node alert fires - the forecast missed this one."}

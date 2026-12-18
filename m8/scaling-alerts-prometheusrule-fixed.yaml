@@ -1,0 +1,48 @@
+# Same PrometheusRule as m7/scaling-alerts-prometheusrule.yaml, with a freshness guard
+# on both scaling alerts and 2 alerts for people (no action label -> never routed
+# to the receiver).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: scaling-alerts
+  namespace: monitoring
+  labels:
+    prometheus: scaling
+spec:
+  groups:
+    - name: scaling-alerts
+      interval: 15s
+      rules:
+        - alert: NodePoolForecastAboveCapacity
+          expr: |
+            (max by (nodepool) (nodepool_nodes_required{horizon="30m", nodepool="workers"})
+              > on (nodepool) count by (nodepool) (node:nodepool:info{nodepool="workers"}))
+            and on () (time() - max(forecast_last_success_timestamp_seconds) < 300)
+          for: 2m
+          keep_firing_for: 10m
+          labels: {action: scale_up, target_kind: MachineDeployment, target_namespace: default,
+                   target_name: capi-checkout-md-0, namespace: monitoring}
+          annotations: {desired: "{{ $value }}"}
+        - alert: CheckoutForecastAboveReplicaFloor
+          expr: |
+            (max(checkout_replicas_required{horizon="15m"}) > 2)
+            and on () (time() - max(forecast_last_success_timestamp_seconds) < 300)
+          for: 2m
+          keep_firing_for: 10m
+          labels: {action: raise_floor, target_kind: HorizontalPodAutoscaler, target_namespace: checkout,
+                   target_name: checkout-api, namespace: monitoring}
+          annotations: {desired: "{{ $value }}"}
+        - alert: ForecastStale
+          expr: |
+            (time() - max(forecast_last_success_timestamp_seconds) >= 300)
+            or absent(forecast_last_success_timestamp_seconds)
+          for: 1m
+          labels: {severity: warning}
+          annotations: {summary: "The forecaster hasn't produced a forecast for 5 minutes - scaling is reactive only."}
+        - alert: ForecastMissed
+          expr: |
+            sum(kube_pod_status_phase{namespace="checkout", phase="Pending"}) > 0
+            unless on () ALERTS{alertname="NodePoolForecastAboveCapacity", alertstate="firing"}
+          for: 2m
+          labels: {severity: warning}
+          annotations: {summary: "checkout-api pods are Pending while no node alert fires - the forecast missed this one."}

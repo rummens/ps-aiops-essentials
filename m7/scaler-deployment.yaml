@@ -1,0 +1,68 @@
+# The webhook receiver, in dry-run mode. The ServiceAccount, its HPA permissions
+# and the Secret capi-mgmt-kubeconfig come from setup/30-alerting.sh.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scaler
+  namespace: monitoring
+  labels:
+    app: scaler
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate      # never 2 receivers at once - and 'logs deploy/scaler' always finds the new pod
+  selector:
+    matchLabels:
+      app: scaler
+  template:
+    metadata:
+      labels:
+        app: scaler
+    spec:
+      serviceAccountName: scaler
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: scaler
+          image: localhost:5001/scaler:0.1
+          imagePullPolicy: Always   # you rebuild the same tag
+          env:
+            - name: DRY_RUN
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+          volumeMounts:
+            - name: capi-mgmt
+              mountPath: /etc/capi-mgmt
+              readOnly: true
+      volumes:
+        - name: capi-mgmt
+          secret:
+            secretName: capi-mgmt-kubeconfig
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scaler
+  namespace: monitoring
+  labels:
+    app: scaler
+spec:
+  selector:
+    app: scaler
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

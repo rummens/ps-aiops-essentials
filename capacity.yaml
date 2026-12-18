@@ -1,0 +1,13 @@
+cpu_request: 0.5
+mem_request_bytes: 268435456
+cpu_target: 0.6
+mem_target: 0.8
+min_replicas: 2
+nodepool: workers
+min_nodes: 2
+max_nodes: 6
+headroom_rps:
+  15: 0
+  30: 0
+  60: 0
+rps_per_replica: 80   # placeholder - python m5/capacity.py replaces it with the value from your sweep

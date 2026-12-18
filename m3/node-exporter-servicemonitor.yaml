@@ -1,0 +1,28 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: node-exporter
+  namespace: monitoring
+  labels:
+    prometheus: scaling
+spec:
+  serviceDiscoveryRole: EndpointSlice
+  attachMetadata:
+    node: true
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: node-exporter
+  endpoints:
+    - port: metrics
+      interval: 15s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+        - sourceLabels: [__meta_kubernetes_node_label_node_cluster_x_k8s_io_pool]
+          targetLabel: nodepool
+        - sourceLabels: [node]
+          targetLabel: instance
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: node_cpu_seconds_total|node_memory_(MemAvailable|MemTotal)_bytes|node_pressure_.+
+          action: keep

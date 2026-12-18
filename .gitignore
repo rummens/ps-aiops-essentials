@@ -1,0 +1,32 @@
+# --- Lab state: generated on your machine, never committed ---
+capi-checkout.kubeconfig
+*.kubeconfig
+setup/.*.rendered.yaml
+setup/.workload-kubeconfig-incluster
+
+# Run outputs, datasets and models are produced by the demos.
+# Each folder keeps a .gitkeep (and data/ keeps the committed capacity sweep).
+runs/*
+!runs/.gitkeep
+data/*
+!data/.gitkeep
+!data/capacity_sweep.parquet
+!data/capacity_sweep.README.md
+models/*
+!models/.gitkeep
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# --- Editors and OS ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+.history/
+m9/checkout-scaledobject.yaml

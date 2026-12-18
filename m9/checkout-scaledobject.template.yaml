@@ -1,0 +1,34 @@
+# Rendered into m9/checkout-scaledobject.yaml by scripts/render-scaledobject.sh,
+# with rps_per_replica and the 15-minute headroom from capacity.yaml.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: checkout-api
+  namespace: checkout
+  annotations:
+    scaledobject.keda.sh/transfer-hpa-ownership: "true"
+spec:
+  scaleTargetRef:
+    name: checkout-api
+  minReplicaCount: 2
+  maxReplicaCount: 20
+  advanced:
+    horizontalPodAutoscalerConfig:
+      name: checkout-api
+  fallback:
+    failureThreshold: 3
+    replicas: 2
+    behavior: currentReplicasIfHigher
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc:9090
+        query: |
+          (max(checkout_http_rps_forecast{horizon="15m"}) + __HEADROOM_15M__)
+          and on () (time() - max(forecast_last_success_timestamp_seconds) < 300)
+        threshold: "__RPS_PER_REPLICA__"
+        ignoreNullValues: "false"
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: "60"
